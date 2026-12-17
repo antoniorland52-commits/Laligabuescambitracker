@@ -1,0 +1,1778 @@
+```html
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FantaMercato Live - Lega & Notifiche</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tone.js per effetti sonori notifiche (nessun URL esterno) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(24px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.22s ease-out forwards;
+        }
+        .animate-slide-right {
+            animation: slideInRight 0.25s ease-out forwards;
+        }
+        /* Badge Ruoli Classici Fantacalcio */
+        .role-P { background-color: #f97316; color: white; }
+        .role-D { background-color: #22c55e; color: white; }
+        .role-C { background-color: #3b82f6; color: white; }
+        .role-A { background-color: #ef4444; color: white; }
+
+        /* Scrollbar personalizzata per i tab orizzontali */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- HEADER SPORTIVO & CONTROLLI NOTIFICHE -->
+    <header class="bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Logo e Titolo -->
+            <div class="flex items-center gap-3">
+                <div class="bg-emerald-500/20 p-2 rounded-xl border border-emerald-400/30">
+                    <i data-lucide="trophy" class="w-6 h-6 text-emerald-300"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight flex items-center gap-2">
+                        FantaMercato <span class="text-[11px] font-bold uppercase tracking-wider bg-emerald-400 text-emerald-950 px-2 py-0.5 rounded-full">Live</span>
+                    </h1>
+                    <div class="flex items-center gap-2 text-xs text-emerald-200/80">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="sync-dot"></span>
+                        <span id="sync-text">Connessione...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controlli Destra: Suono, Browser Push, Registro Notifiche, Copia WhatsApp -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <!-- Bottone Il Mio Profilo -->
+                <button onclick="openProfileModal()" title="Configura il tuo Nome Fantallenatore e la tua Squadra"
+                    class="p-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 border border-emerald-400/30 transition cursor-pointer flex items-center gap-1.5 text-xs font-bold">
+                    <i data-lucide="user-circle" class="w-4 h-4 text-emerald-300"></i>
+                    <span id="header-profile-label">Il Mio Profilo</span>
+                </button>
+
+                <!-- Toggle Suono Notifiche -->
+                <button id="btn-toggle-sound" onclick="toggleSound()" title="Attiva/Disattiva suono notifiche"
+                    class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-emerald-100 border border-white/10 transition cursor-pointer flex items-center gap-1.5 text-xs font-semibold">
+                    <i id="icon-sound" data-lucide="volume-2" class="w-4 h-4 text-emerald-300"></i>
+                    <span class="hidden md:inline" id="label-sound">Audio ON</span>
+                </button>
+
+                <!-- Bottone Browser Push Notifications -->
+                <button id="btn-push-notif" onclick="requestBrowserNotifications()" title="Attiva notifiche desktop/smartphone anche a scheda in background"
+                    class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-emerald-100 border border-white/10 transition cursor-pointer flex items-center gap-1.5 text-xs font-semibold">
+                    <i data-lucide="bell-ring" class="w-4 h-4 text-amber-300"></i>
+                    <span class="hidden sm:inline" id="label-push">Push</span>
+                </button>
+
+                <!-- Bottone Apri Registro Attività (Campanella con Badge) -->
+                <button onclick="toggleActivityDrawer()" title="Ultime Movimenti Mercato"
+                    class="relative p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/10 transition cursor-pointer flex items-center gap-1.5 text-xs font-semibold">
+                    <i data-lucide="history" class="w-4 h-4 text-sky-300"></i>
+                    <span class="hidden sm:inline">Movimenti</span>
+                    <span id="unread-badge" class="hidden absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[10px] font-extrabold w-5 h-5 rounded-full flex items-center justify-center shadow">0</span>
+                </button>
+
+                <!-- Bottone Esporta WhatsApp -->
+                <button onclick="openExportModal()" class="flex items-center gap-1.5 bg-emerald-400 hover:bg-emerald-300 active:scale-95 text-emerald-950 font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow transition cursor-pointer">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span>Copia per Chat</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- BARRA CODICE STANZA LEGA & STATO PROFILO PERSONALE -->
+    <div class="bg-white border-b border-slate-200 shadow-2xs">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            
+            <!-- Codice Stanza / ID Lega Condivisibile -->
+            <div class="flex flex-wrap items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/90">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                    <i data-lucide="key-round" class="w-4 h-4 text-indigo-600"></i>
+                    <span>Codice Lega:</span>
+                </div>
+                <input type="text" id="league-room-input" placeholder="es. lega-amici"
+                    class="text-xs sm:text-sm font-mono font-bold bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-36 sm:w-44">
+                <button onclick="changeLeagueRoom()" class="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+                    Entra
+                </button>
+                <button onclick="copyLeagueRoomCode()" title="Copia codice lega da inviare agli amici"
+                    class="text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition cursor-pointer">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Copia Codice</span>
+                </button>
+            </div>
+
+            <!-- Riepilogo Veloce Profilo Utente Connesso -->
+            <div id="user-profile-bar" class="flex items-center justify-between sm:justify-end gap-3 bg-emerald-50/70 border border-emerald-200/80 px-3.5 py-2 rounded-xl">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-extrabold text-xs shrink-0" id="bar-avatar">?</div>
+                    <div class="min-w-0">
+                        <p class="text-xs font-extrabold text-slate-800 truncate" id="bar-team-name">Profilo non configurato</p>
+                        <p class="text-[11px] text-slate-500 truncate" id="bar-manager-name">Imposta il tuo nome e la tua squadra</p>
+                    </div>
+                </div>
+                <button onclick="openProfileModal()" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-white border border-emerald-300 px-2.5 py-1.5 rounded-lg shadow-2xs shrink-0 cursor-pointer">
+                    Modifica
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN CONTENT: LA MIA SQUADRA + LE ALTRE SQUADRE DELLA LEGA -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 space-y-8">
+        
+        <!-- Banner Ultimo Movimento Live (Sempre visibile se c'è attività) -->
+        <div id="latest-activity-banner" onclick="toggleActivityDrawer()" class="hidden bg-gradient-to-r from-sky-50 to-indigo-50 border border-sky-200/80 rounded-2xl p-3 px-4 flex items-center justify-between gap-3 cursor-pointer hover:shadow-xs transition">
+            <div class="flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 overflow-hidden">
+                <span class="bg-sky-500 text-white p-1.5 rounded-lg shrink-0 animate-pulse">
+                    <i data-lucide="radio" class="w-4 h-4"></i>
+                </span>
+                <p id="latest-activity-text" class="truncate font-medium">Nessun movimento registrato.</p>
+            </div>
+            <span class="text-xs font-bold text-indigo-600 shrink-0 flex items-center gap-1">
+                Storico <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </span>
+        </div>
+
+        <!-- SEZIONE 1: LA MIA SQUADRA (Interfaccia personale completa) -->
+        <section id="my-team-section">
+            <!-- Popolato dinamicamente: Card configurazione se nuovo utente, oppure Dashboard personale -->
+        </section>
+
+        <!-- SEZIONE 2: LE ALTRE SQUADRE DELLA LEGA (Sola lettura + Scambio) -->
+        <section id="other-teams-section" class="space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="users" class="w-5 h-5 text-slate-600"></i>
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-800">Le Altre Squadre della Lega</h2>
+                    <span id="other-teams-count" class="text-xs font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full">0</span>
+                </div>
+                <span class="text-xs text-slate-400 hidden sm:inline">Sola lettura &bull; Clicca "Scambia" per trattare</span>
+            </div>
+
+            <div id="other-managers-container" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+                <!-- Popolato dinamicamente -->
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-400 mt-auto">
+        FantaMercato Live &bull; Lega: <span id="footer-room-display" class="font-mono font-semibold text-slate-600">...</span> &bull; ID Dispositivo: <span id="user-id-display" class="font-mono">...</span>
+    </footer>
+
+    <!-- =====================================================================
+         MODALE: IL MIO PROFILO (Nome Fantallenatore & Nome Fantasquadra)
+    ====================================================================== -->
+    <div id="profile-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-fade-in">
+            <div class="bg-gradient-to-r from-emerald-900 to-teal-900 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="shield" class="w-5 h-5 text-emerald-300"></i>
+                    <div>
+                        <h3 class="text-base font-bold">Il Mio Profilo Fantacalcio</h3>
+                        <p class="text-xs text-emerald-200/80">Configura la tua identità nella lega</p>
+                    </div>
+                </div>
+                <button id="btn-close-profile-modal" onclick="closeProfileModal()" class="text-emerald-200 hover:text-white p-1 rounded-lg transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleSaveProfile(event)" class="p-6 space-y-4">
+                <div>
+                    <label for="profile-manager-input" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Il Tuo Nome (Fantallenatore) <span class="text-red-500">*</span>
+                    </label>
+                    <input type="text" id="profile-manager-input" required placeholder="Scrivi il tuo nome..."
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-semibold">
+                </div>
+
+                <div>
+                    <label for="profile-team-input" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Nome della Tua Fantasquadra <span class="text-red-500">*</span>
+                    </label>
+                    <input type="text" id="profile-team-input" required placeholder="Scrivi il nome della tua squadra..."
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-semibold">
+                </div>
+
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-500 leading-relaxed">
+                    Solo tu da questo dispositivo potrai modificare la tua <strong>Lista Mercato (max 5)</strong> e i tuoi <strong>Giocatori Tutelati (max 2)</strong>. Gli altri partecipanti vedranno la tua rosa in tempo reale e potranno proporti scambi.
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" id="btn-cancel-profile" onclick="closeProfileModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                        Annulla
+                    </button>
+                    <button type="submit" id="btn-submit-profile" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition cursor-pointer">
+                        Salva e Entra in Lega
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODALE: ESPORTAZIONE PER CHAT (La Mia Rosa vs Tutta la Lega)
+    ====================================================================== -->
+    <div id="export-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 animate-fade-in space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-800">Copia per WhatsApp / Telegram</h3>
+                <button onclick="closeExportModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500">Scegli cosa copiare negli appunti con formattazione pronta per la chat:</p>
+            <div class="space-y-2.5">
+                <button onclick="copyToClipboard('mine')" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
+                    <i data-lucide="user" class="w-4 h-4"></i>
+                    <span>Copia Solo La Mia Squadra</span>
+                </button>
+                <button onclick="copyToClipboard('all')" class="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    <span>Copia Riepilogo Intera Lega</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         DRAWER LATERALE: REGISTRO MOVIMENTI / NOTIFICHE LIVE
+    ====================================================================== -->
+    <div id="activity-drawer-backdrop" onclick="toggleActivityDrawer()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden"></div>
+    <aside id="activity-drawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col">
+        <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <i data-lucide="bell" class="w-5 h-5 text-amber-400"></i>
+                <div>
+                    <h3 class="font-bold text-base">Ultimi Movimenti Mercato</h3>
+                    <p class="text-xs text-slate-400">Cronologia live sincronizzata</p>
+                </div>
+            </div>
+            <button onclick="toggleActivityDrawer()" class="text-slate-400 hover:text-white p-1.5 rounded-lg transition cursor-pointer">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <div id="activity-feed-list" class="flex-grow overflow-y-auto p-4 space-y-3 bg-slate-50">
+            <p class="text-center text-sm text-slate-400 py-10">Nessuna notifica ancora presente.</p>
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         MODALE: SCAMBIA GIOCATORE CON UN ALTRO FANTALLENATORE
+    ====================================================================== -->
+    <div id="trade-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-fade-in">
+            <div class="bg-indigo-900 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="repeat" class="w-5 h-5 text-indigo-300"></i>
+                    <div>
+                        <h3 class="text-base font-bold">Registra Scambio</h3>
+                        <p class="text-xs text-indigo-200" id="trade-modal-subtitle">Scambia un tuo giocatore con un altro della lega</p>
+                    </div>
+                </div>
+                <button onclick="closeTradeModal()" class="text-indigo-300 hover:text-white p-1 rounded-lg transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleTradeSubmit(event)" class="p-6 space-y-4">
+                <!-- 1. Il Mio Giocatore da cedere -->
+                <div>
+                    <label for="trade-my-player" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Il Tuo Giocatore (da cedere) <span class="text-red-500">*</span>
+                    </label>
+                    <select id="trade-my-player" required
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-semibold bg-white">
+                    </select>
+                </div>
+
+                <!-- 2. Fantallenatore Destinatario -->
+                <div>
+                    <label for="trade-target-manager" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Fantallenatore Controparte <span class="text-red-500">*</span>
+                    </label>
+                    <select id="trade-target-manager" onchange="updateTradeTargetOptions()" required
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-semibold bg-white">
+                    </select>
+                </div>
+
+                <!-- 3. Giocatore in cambio (Scambio alla pari o Cessione diretta) -->
+                <div>
+                    <label for="trade-target-player" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Giocatore che ricevi in cambio
+                    </label>
+                    <select id="trade-target-player" onchange="toggleDirectListWrapper()"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-white">
+                        <option value="">-- Nessuno (Cessione diretta senza contropartita) --</option>
+                    </select>
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        Scegliendo un giocatore avversario, i due calciatori si scambieranno automaticamente posto e lista.
+                    </p>
+                </div>
+
+                <!-- Lista destinazione in caso di cessione diretta -->
+                <div id="trade-direct-list-wrapper">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Lista destinazione (per cessione diretta)</label>
+                    <select id="trade-direct-list-type" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                        <option value="mercato">Lista Mercato (max 5)</option>
+                        <option value="tutelati">Giocatori Tutelati (max 2)</option>
+                    </select>
+                </div>
+
+                <div id="trade-form-error" class="hidden bg-red-50 text-red-600 text-xs font-semibold p-3 rounded-xl border border-red-200"></div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeTradeModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                        Annulla
+                    </button>
+                    <button type="submit" id="btn-confirm-trade" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition cursor-pointer">
+                        Conferma Scambio
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODALE: CONFERMA ELIMINAZIONE GIOCATORE
+    ====================================================================== -->
+    <div id="player-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-fade-in">
+            <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                <div>
+                    <h3 id="player-modal-title" class="text-lg font-bold text-slate-800">Aggiungi Giocatore</h3>
+                    <p id="player-modal-subtitle" class="text-xs text-slate-500 font-medium">Fantallenatore: ...</p>
+                </div>
+                <button onclick="closePlayerModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="player-form" onsubmit="handlePlayerFormSubmit(event)" class="p-6 space-y-4">
+                <input type="hidden" id="edit-player-id">
+                <input type="hidden" id="player-manager-id">
+
+                <!-- Selezione Lista Destinazione -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Lista Destinazione</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="listType" value="mercato" class="peer sr-only" checked>
+                            <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-600 peer-checked:bg-indigo-50 peer-checked:border-indigo-500 peer-checked:text-indigo-700 transition">
+                                Lista Mercato (<span id="modal-count-mercato">0</span>/5)
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="listType" value="tutelati" class="peer sr-only">
+                            <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-600 peer-checked:bg-amber-50 peer-checked:border-amber-500 peer-checked:text-amber-700 transition">
+                                Tutelati (<span id="modal-count-tutelati">0</span>/2)
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Nome Calciatore -->
+                <div>
+                    <label for="player-name" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Nome Calciatore <span class="text-red-500">*</span>
+                    </label>
+                    <input type="text" id="player-name" required placeholder="Es. Lautaro Martinez" 
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-medium">
+                </div>
+
+                <!-- Ruolo -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Ruolo</label>
+                    <div class="grid grid-cols-4 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="role" value="P" class="peer sr-only" required>
+                            <div class="py-2 text-center rounded-xl border border-slate-200 font-bold text-sm text-slate-600 peer-checked:bg-orange-500 peer-checked:text-white peer-checked:border-orange-500 transition">P</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="role" value="D" class="peer sr-only">
+                            <div class="py-2 text-center rounded-xl border border-slate-200 font-bold text-sm text-slate-600 peer-checked:bg-green-500 peer-checked:text-white peer-checked:border-green-500 transition">D</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="role" value="C" class="peer sr-only">
+                            <div class="py-2 text-center rounded-xl border border-slate-200 font-bold text-sm text-slate-600 peer-checked:bg-blue-500 peer-checked:text-white peer-checked:border-blue-500 transition">C</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="role" value="A" class="peer sr-only" checked>
+                            <div class="py-2 text-center rounded-xl border border-slate-200 font-bold text-sm text-slate-600 peer-checked:bg-red-500 peer-checked:text-white peer-checked:border-red-500 transition">A</div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Squadra + Quotazione/Crediti -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="player-team" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Squadra Serie A</label>
+                        <select id="player-team" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white">
+                            <option value="">-- Nessuna --</option>
+                            <option value="Atalanta">Atalanta</option>
+                            <option value="Bologna">Bologna</option>
+                            <option value="Cagliari">Cagliari</option>
+                            <option value="Como">Como</option>
+                            <option value="Empoli">Empoli</option>
+                            <option value="Fiorentina">Fiorentina</option>
+                            <option value="Genoa">Genoa</option>
+                            <option value="Inter">Inter</option>
+                            <option value="Juventus">Juventus</option>
+                            <option value="Lazio">Lazio</option>
+                            <option value="Lecce">Lecce</option>
+                            <option value="Milan">Milan</option>
+                            <option value="Monza">Monza</option>
+                            <option value="Napoli">Napoli</option>
+                            <option value="Parma">Parma</option>
+                            <option value="Roma">Roma</option>
+                            <option value="Torino">Torino</option>
+                            <option value="Udinese">Udinese</option>
+                            <option value="Venezia">Venezia</option>
+                            <option value="Verona">Verona</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="player-credits" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Quotazione / Crediti</label>
+                        <input type="number" id="player-credits" min="0" max="1000" placeholder="Es. 30" 
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                    </div>
+                </div>
+
+                <!-- Note -->
+                <div>
+                    <label for="player-notes" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Note</label>
+                    <input type="text" id="player-notes" placeholder="Es. Cerco difensore titolare..." 
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                </div>
+
+                <div id="player-form-error" class="hidden bg-red-50 text-red-600 text-xs font-semibold p-3 rounded-xl border border-red-200"></div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closePlayerModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                        Annulla
+                    </button>
+                    <button type="submit" id="btn-save-player" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition cursor-pointer">
+                        Salva
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODALE: SCAMBIA / CEDI GIOCATORE CON ALTRO FANTALLENATORE
+    ====================================================================== -->
+    <div id="trade-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-fade-in">
+            <div class="bg-indigo-900 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="repeat" class="w-5 h-5 text-indigo-300"></i>
+                    <div>
+                        <h3 class="text-base font-bold">Scambia o Cedi Giocatore</h3>
+                        <p class="text-xs text-indigo-200" id="trade-source-info">Giocatore selezionato</p>
+                    </div>
+                </div>
+                <button onclick="closeTradeModal()" class="text-indigo-300 hover:text-white p-1 rounded-lg transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleTradeSubmit(event)" class="p-6 space-y-4">
+                <input type="hidden" id="trade-source-player-id">
+
+                <!-- 1. Fantallenatore Destinatario -->
+                <div>
+                    <label for="trade-target-manager" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Fantallenatore Destinatario <span class="text-red-500">*</span>
+                    </label>
+                    <select id="trade-target-manager" onchange="updateTradeTargetOptions()" required
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-semibold bg-white">
+                    </select>
+                </div>
+
+                <!-- 2. Tipo di Operazione: Scambio alla pari vs Cessione diretta -->
+                <div>
+                    <label for="trade-target-player" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Contropartita (Giocatore in cambio)
+                    </label>
+                    <select id="trade-target-player"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-white">
+                        <option value="">-- Nessuno (Cessione diretta senza scambio) --</option>
+                    </select>
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        Se scegli un giocatore in cambio, i due calciatori si scambieranno automaticamente posto e lista. Se lasci "Nessuno", il giocatore verrà trasferito nella lista del destinatario (se ha spazio).
+                    </p>
+                </div>
+
+                <!-- Lista destinazione in caso di cessione diretta -->
+                <div id="trade-direct-list-wrapper">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Lista destinazione (per cessione diretta)</label>
+                    <select id="trade-direct-list-type" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                        <option value="mercato">Lista Mercato (max 5)</option>
+                        <option value="tutelati">Giocatori Tutelati (max 2)</option>
+                    </select>
+                </div>
+
+                <div id="trade-form-error" class="hidden bg-red-50 text-red-600 text-xs font-semibold p-3 rounded-xl border border-red-200"></div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeTradeModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                        Annulla
+                    </button>
+                    <button type="submit" id="btn-confirm-trade" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition cursor-pointer">
+                        Conferma Operazione
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODALE: RINOMINA FANTALLENATORE
+    ====================================================================== -->
+    <div id="rename-manager-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 animate-fade-in">
+            <h3 class="text-lg font-bold text-slate-800 mb-3">Rinomina Fantallenatore</h3>
+            <form onsubmit="handleRenameManagerSubmit(event)" class="space-y-4">
+                <input type="hidden" id="rename-manager-id">
+                <input type="text" id="rename-manager-input" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeRenameModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Annulla</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 cursor-pointer">Salva</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODALE: CONFERMA ELIMINAZIONE (Giocatore o Fantallenatore)
+    ====================================================================== -->
+    <div id="confirm-delete-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 animate-fade-in">
+            <div class="flex items-center gap-3 text-red-600 mb-3">
+                <div class="bg-red-100 p-2 rounded-xl">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="delete-modal-title" class="text-lg font-bold text-slate-800">Conferma Eliminazione</h3>
+            </div>
+            <p id="delete-modal-desc" class="text-sm text-slate-600 mb-5"></p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmDeleteModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Annulla</button>
+                <button id="btn-execute-delete" class="px-4 py-2 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 cursor-pointer">Sì, Elimina</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICHE LIVE IN ALTO A DESTRA -->
+    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- =====================================================================
+         LOGICA JAVASCRIPT & FIREBASE REALTIME
+    ====================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'fantacalcio-lega-live';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        const MAX_MERCATO = 5;
+        const MAX_TUTELATI = 2;
+
+        // Codice stanza lega (condivisibile tra partecipanti, default sincronizzato)
+        const urlParams = new URLSearchParams(window.location.search);
+        let currentRoomId = (urlParams.get('lega') || 'lega-principale').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+        if (!currentRoomId) currentRoomId = 'lega-principale';
+
+        // Stato globale in memoria
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let myProfile = null; // { id: user.uid, managerName, teamName }
+        let managersList = [];
+        let playersList = [];
+        let activitiesList = [];
+        let unsubscribeListeners = [];
+
+        let soundEnabled = true;
+        let isInitialActivityLoad = true;
+        let lastKnownActivityId = null;
+        let unreadNotificationsCount = 0;
+        let isDrawerOpen = false;
+        let pendingDeleteAction = null;
+
+        // Riferimenti DOM
+        const syncDot = document.getElementById('sync-dot');
+        const syncText = document.getElementById('sync-text');
+
+        // ---------------------------------------------------------------------
+        // AUDIO & NOTIFICHE PUSH / TOAST
+        // ---------------------------------------------------------------------
+        function playNotificationChime() {
+            if (!soundEnabled || typeof Tone === 'undefined') return;
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const synth = new Tone.Synth({
+                    oscillator: { type: 'sine' },
+                    envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.3 }
+                }).toDestination();
+                synth.volume.value = -10;
+                const now = Tone.now();
+                synth.triggerAttackRelease("E5", "16n", now);
+                synth.triggerAttackRelease("A5", "8n", now + 0.12);
+            } catch (e) {
+                // Ignora errori autoplay audio
+            }
+        }
+
+        window.toggleSound = function() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('icon-sound');
+            const label = document.getElementById('label-sound');
+            if (soundEnabled) {
+                icon.setAttribute('data-lucide', 'volume-2');
+                icon.className = 'w-4 h-4 text-emerald-300';
+                label.textContent = 'Audio ON';
+                playNotificationChime();
+            } else {
+                icon.setAttribute('data-lucide', 'volume-x');
+                icon.className = 'w-4 h-4 text-slate-400';
+                label.textContent = 'Audio OFF';
+            }
+            lucide.createIcons();
+        };
+
+        window.requestBrowserNotifications = async function() {
+            if (!("Notification" in window)) {
+                showToast("Il tuo browser non supporta le notifiche Push.", "error");
+                return;
+            }
+            const permission = await Notification.requestPermission();
+            const label = document.getElementById('label-push');
+            if (permission === 'granted') {
+                label.textContent = 'Push Attive';
+                showToast("Notifiche Push del browser attivate!", "success");
+                new Notification("FantaMercato Live", {
+                    body: "Riceverai una notifica ad ogni acquisto, scambio o movimento!",
+                });
+            } else {
+                showToast("Permesso notifiche negato dal browser.", "error");
+            }
+        };
+
+        function sendBrowserNotification(title, body) {
+            if ("Notification" in window && Notification.permission === "granted") {
+                try {
+                    new Notification(title, { body });
+                } catch (e) {}
+            }
+        }
+
+        window.showToast = function(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-emerald-900 text-white border-emerald-500',
+                activity: 'bg-slate-900 text-white border-sky-400',
+                error: 'bg-red-600 text-white border-red-400',
+                info: 'bg-slate-800 text-white border-slate-600'
+            };
+
+            const iconName = type === 'activity' ? 'bell-ring' : (type === 'error' ? 'alert-circle' : 'check-circle-2');
+
+            toast.className = `${styles[type] || styles.info} border-l-4 px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-medium flex items-start gap-2.5 animate-slide-right pointer-events-auto`;
+            toast.innerHTML = `
+                <i data-lucide="${iconName}" class="w-4 h-4 shrink-0 mt-0.5 text-sky-300"></i>
+                <div class="leading-snug">${escapeHTML(message)}</div>
+            `;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(20px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 4500);
+        };
+
+        // ---------------------------------------------------------------------
+        // CODICE STANZA LEGA CONDIVISIBILE
+        // ---------------------------------------------------------------------
+        window.changeLeagueRoom = function() {
+            const input = document.getElementById('league-room-input');
+            const cleanRoom = input.value.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+            if (!cleanRoom) {
+                showToast("Inserisci un codice lega valido (lettere e numeri).", "error");
+                return;
+            }
+            if (cleanRoom === currentRoomId) return;
+
+            currentRoomId = cleanRoom;
+            isInitialActivityLoad = true;
+            lastKnownActivityId = null;
+            unreadNotificationsCount = 0;
+            document.getElementById('unread-badge').classList.add('hidden');
+            updateRoomDisplays();
+            startRealtimeListeners();
+            showToast(`Connesso alla lega "${currentRoomId}"!`, "success");
+        };
+
+        window.copyLeagueRoomCode = function() {
+            const textArea = document.createElement("textarea");
+            textArea.value = currentRoomId;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Codice lega "${currentRoomId}" copiato! Invialo agli altri fantallenatori.`, "success");
+            } catch (e) {
+                showToast("Impossibile copiare il codice.", "error");
+            }
+            document.body.removeChild(textArea);
+        };
+
+        function updateRoomDisplays() {
+            document.getElementById('league-room-input').value = currentRoomId;
+            document.getElementById('footer-room-display').textContent = currentRoomId;
+        }
+
+        // ---------------------------------------------------------------------
+        // INIZIALIZZAZIONE FIREBASE & ASCOLTO REALTIME (RULES 1, 2, 3)
+        // ---------------------------------------------------------------------
+        async function initFirebase() {
+            updateRoomDisplays();
+
+            if (!firebaseConfig) {
+                syncDot.className = 'w-2 h-2 rounded-full bg-red-500';
+                syncText.textContent = 'Configurazione mancante';
+                return;
+            }
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUser = user;
+                        document.getElementById('user-id-display').textContent = user.uid;
+                        startRealtimeListeners();
+                    }
+                });
+            } catch (error) {
+                console.error("Errore Firebase:", error);
+                syncDot.className = 'w-2 h-2 rounded-full bg-red-500';
+                syncText.textContent = 'Errore connessione';
+            }
+        }
+
+        function startRealtimeListeners() {
+            if (!currentUser || !db) return;
+
+            // Pulisci eventuali listener precedenti (cambio stanza lega)
+            unsubscribeListeners.forEach(unsub => unsub());
+            unsubscribeListeners = [];
+
+            // 1. Ascolto Fantallenatori & Squadre della Lega corrente
+            const managersCol = collection(db, 'artifacts', appId, 'public', 'data', `fanta_managers_${currentRoomId}`);
+            const unsubManagers = onSnapshot(managersCol, (snapshot) => {
+                syncDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                syncText.textContent = `Live • ${currentRoomId}`;
+
+                const list = [];
+                snapshot.forEach(d => list.push({ id: d.id, ...d.data() }));
+                list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                managersList = list;
+
+                // Cerca il profilo collegato all'UID corrente
+                myProfile = managersList.find(m => m.id === currentUser.uid) || null;
+                updateProfileUI();
+                renderAll();
+            }, (err) => console.error("Errore managers:", err));
+
+            // 2. Ascolto Giocatori della Lega corrente
+            const playersCol = collection(db, 'artifacts', appId, 'public', 'data', `fanta_players_${currentRoomId}`);
+            const unsubPlayers = onSnapshot(playersCol, (snapshot) => {
+                const list = [];
+                snapshot.forEach(d => list.push({ id: d.id, ...d.data() }));
+                list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                playersList = list;
+                renderAll();
+            }, (err) => console.error("Errore players:", err));
+
+            // 3. Ascolto Registro Notifiche / Movimenti Live della Lega corrente
+            const activitiesCol = collection(db, 'artifacts', appId, 'public', 'data', `fanta_activities_${currentRoomId}`);
+            const unsubActivities = onSnapshot(activitiesCol, (snapshot) => {
+                const list = [];
+                snapshot.forEach(d => list.push({ id: d.id, ...d.data() }));
+                list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                activitiesList = list;
+
+                if (list.length > 0) {
+                    const newest = list[0];
+                    if (isInitialActivityLoad) {
+                        lastKnownActivityId = newest.id;
+                        isInitialActivityLoad = false;
+                    } else if (newest.id !== lastKnownActivityId) {
+                        lastKnownActivityId = newest.id;
+                        triggerIncomingNotification(newest);
+                    }
+                } else {
+                    isInitialActivityLoad = false;
+                }
+
+                renderActivityFeed();
+            }, (err) => console.error("Errore activities:", err));
+
+            unsubscribeListeners.push(unsubManagers, unsubPlayers, unsubActivities);
+        }
+
+        // Registra un evento nel log condiviso
+        async function logActivity(message, category = 'info') {
+            if (!currentUser || !db) return;
+            try {
+                const activitiesCol = collection(db, 'artifacts', appId, 'public', 'data', `fanta_activities_${currentRoomId}`);
+                await addDoc(activitiesCol, {
+                    message,
+                    category,
+                    timestamp: Date.now(),
+                    actorUid: currentUser.uid
+                });
+            } catch (e) {
+                console.error("Errore salvataggio notifica:", e);
+            }
+        }
+
+        function triggerIncomingNotification(activity) {
+            playNotificationChime();
+            showToast(activity.message, 'activity');
+            sendBrowserNotification("FantaMercato Live - Nuovo Movimento", activity.message);
+
+            if (!isDrawerOpen) {
+                unreadNotificationsCount++;
+                const badge = document.getElementById('unread-badge');
+                badge.textContent = unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount;
+                badge.classList.remove('hidden');
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // GESTIONE PROFILO PERSONALE (Nome Fantallenatore & Nome Squadra)
+        // ---------------------------------------------------------------------
+        function updateProfileUI() {
+            const avatarEl = document.getElementById('bar-avatar');
+            const teamEl = document.getElementById('bar-team-name');
+            const mgrEl = document.getElementById('bar-manager-name');
+            const headerLabel = document.getElementById('header-profile-label');
+
+            if (myProfile) {
+                avatarEl.textContent = myProfile.teamName.substring(0, 2).toUpperCase();
+                teamEl.textContent = myProfile.teamName;
+                mgrEl.textContent = `Fantallenatore: ${myProfile.managerName}`;
+                headerLabel.textContent = myProfile.teamName;
+            } else {
+                avatarEl.textContent = '?';
+                teamEl.textContent = 'Profilo non configurato';
+                mgrEl.textContent = 'Imposta il tuo nome e la tua squadra per iniziare';
+                headerLabel.textContent = 'Il Mio Profilo';
+            }
+        }
+
+        window.openProfileModal = function() {
+            document.getElementById('profile-manager-input').value = myProfile ? myProfile.managerName : '';
+            document.getElementById('profile-team-input').value = myProfile ? myProfile.teamName : '';
+            const modal = document.getElementById('profile-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('profile-manager-input').focus();
+        };
+
+        window.closeProfileModal = function() {
+            const modal = document.getElementById('profile-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.handleSaveProfile = async function(event) {
+            event.preventDefault();
+            if (!currentUser || !db) return;
+
+            const managerName = document.getElementById('profile-manager-input').value.trim();
+            const teamName = document.getElementById('profile-team-input').value.trim();
+            if (!managerName || !teamName) return;
+
+            const btn = document.getElementById('btn-submit-profile');
+            btn.disabled = true;
+
+            const isNew = !myProfile;
+            try {
+                // Salva il documento con ID uguale a currentUser.uid così ogni utente è proprietario esclusivo della propria squadra
+                const mgrDocRef = doc(db, 'artifacts', appId, 'public', 'data', `fanta_managers_${currentRoomId}`, currentUser.uid);
+                await setDoc(mgrDocRef, {
+                    managerName,
+                    teamName,
+                    createdAt: myProfile?.createdAt || Date.now(),
+                    updatedAt: Date.now()
+                }, { merge: true });
+
+                closeProfileModal();
+                if (isNew) {
+                    await logActivity(`${managerName} ha iscritto la squadra "${teamName}" alla lega!`, 'manager');
+                } else {
+                    await logActivity(`${managerName} ha aggiornato il profilo squadra in "${teamName}".`, 'manager');
+                }
+            } catch (e) {
+                console.error(e);
+                showToast("Errore durante il salvataggio del profilo.", "error");
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        function getMyActorLabel() {
+            if (!myProfile) return 'Un fantallenatore';
+            return `${myProfile.managerName} (${myProfile.teamName})`;
+        }
+
+        // ---------------------------------------------------------------------
+        // GESTIONE GIOCATORI PERSONALI (Solo sulla propria squadra)
+        // ---------------------------------------------------------------------
+        window.openPlayerModal = function(defaultListType = 'mercato') {
+            if (!myProfile) {
+                openProfileModal();
+                return;
+            }
+
+            const myPlayers = playersList.filter(p => p.managerId === currentUser.uid);
+            const mCount = myPlayers.filter(p => p.listType === 'mercato').length;
+            const tCount = myPlayers.filter(p => p.listType === 'tutelati').length;
+
+            document.getElementById('player-form').reset();
+            document.getElementById('edit-player-id').value = '';
+            document.getElementById('player-manager-id').value = currentUser.uid;
+            document.getElementById('player-modal-title').textContent = 'Aggiungi Giocatore alla Tua Rosa';
+            document.getElementById('player-modal-subtitle').textContent = `${myProfile.teamName} (${myProfile.managerName})`;
+            document.getElementById('btn-save-player').textContent = 'Aggiungi';
+            document.getElementById('player-form-error').classList.add('hidden');
+
+            document.getElementById('modal-count-mercato').textContent = mCount;
+            document.getElementById('modal-count-tutelati').textContent = tCount;
+
+            document.getElementsByName('listType').forEach(r => {
+                r.checked = (r.value === defaultListType);
+            });
+
+            const modal = document.getElementById('player-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('player-name').focus();
+        };
+
+        window.editPlayer = function(playerId) {
+            const player = playersList.find(p => p.id === playerId);
+            if (!player || player.managerId !== currentUser?.uid) return;
+
+            const myPlayers = playersList.filter(p => p.managerId === currentUser.uid);
+            const mCount = myPlayers.filter(p => p.listType === 'mercato').length;
+            const tCount = myPlayers.filter(p => p.listType === 'tutelati').length;
+
+            document.getElementById('edit-player-id').value = player.id;
+            document.getElementById('player-manager-id').value = currentUser.uid;
+            document.getElementById('player-modal-title').textContent = 'Modifica Tuo Giocatore';
+            document.getElementById('player-modal-subtitle').textContent = `${myProfile.teamName} (${myProfile.managerName})`;
+            document.getElementById('btn-save-player').textContent = 'Salva Modifiche';
+            document.getElementById('player-form-error').classList.add('hidden');
+
+            document.getElementById('modal-count-mercato').textContent = mCount;
+            document.getElementById('modal-count-tutelati').textContent = tCount;
+
+            document.getElementById('player-name').value = player.name || '';
+            document.getElementById('player-team').value = player.team || '';
+            document.getElementById('player-credits').value = player.credits || '';
+            document.getElementById('player-notes').value = player.notes || '';
+
+            document.getElementsByName('listType').forEach(r => r.checked = (r.value === player.listType));
+            document.getElementsByName('role').forEach(r => r.checked = (r.value === player.role));
+
+            const modal = document.getElementById('player-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closePlayerModal = function() {
+            const modal = document.getElementById('player-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.handlePlayerFormSubmit = async function(event) {
+            event.preventDefault();
+            if (!currentUser || !db || !myProfile) return;
+
+            const errorBox = document.getElementById('player-form-error');
+            errorBox.classList.add('hidden');
+
+            const editId = document.getElementById('edit-player-id').value;
+            const listType = document.querySelector('input[name="listType"]:checked').value;
+            const name = document.getElementById('player-name').value.trim();
+            const role = document.querySelector('input[name="role"]:checked').value;
+            const team = document.getElementById('player-team').value;
+            const creditsVal = document.getElementById('player-credits').value;
+            const credits = creditsVal !== '' ? parseInt(creditsVal, 10) : null;
+            const notes = document.getElementById('player-notes').value.trim();
+
+            if (!name) return;
+
+            // Verifica limiti (5 per Mercato, 2 per Tutelati) sulla propria squadra
+            const existingCount = playersList.filter(p => p.managerId === currentUser.uid && p.listType === listType && p.id !== editId).length;
+            const maxAllowed = listType === 'mercato' ? MAX_MERCATO : MAX_TUTELATI;
+
+            if (existingCount >= maxAllowed) {
+                errorBox.textContent = `Limite raggiunto! Massimo ${maxAllowed} giocatori consentiti in ${listType === 'mercato' ? 'Lista Mercato' : 'Tutelati'}.`;
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            const btnSave = document.getElementById('btn-save-player');
+            btnSave.disabled = true;
+
+            const listLabel = listType === 'mercato' ? 'Lista Mercato' : 'Giocatori Tutelati';
+
+            try {
+                if (editId) {
+                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `fanta_players_${currentRoomId}`, editId), {
+                        listType, name, role, team, credits, notes, updatedAt: Date.now()
+                    });
+                    await logActivity(`${getMyActorLabel()} ha aggiornato ${name} (${role}) nella propria rosa.`, 'edit');
+                } else {
+                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `fanta_players_${currentRoomId}`), {
+                        managerId: currentUser.uid, listType, name, role, team, credits, notes, createdAt: Date.now()
+                    });
+                    await logActivity(`${getMyActorLabel()} ha inserito ${name} (${role}) in ${listLabel}.`, 'add');
+                }
+                closePlayerModal();
+            } catch (e) {
+                console.error(e);
+                errorBox.textContent = 'Errore durante il salvataggio.';
+                errorBox.classList.remove('hidden');
+            } finally {
+                btnSave.disabled = false;
+            }
+        };
+
+        window.quickMoveList = async function(playerId) {
+            if (!currentUser || !db || !myProfile) return;
+            const player = playersList.find(p => p.id === playerId);
+            if (!player || player.managerId !== currentUser.uid) return;
+
+            const newListType = player.listType === 'mercato' ? 'tutelati' : 'mercato';
+            const targetCount = playersList.filter(p => p.managerId === currentUser.uid && p.listType === newListType).length;
+            const maxAllowed = newListType === 'mercato' ? MAX_MERCATO : MAX_TUTELATI;
+
+            if (targetCount >= maxAllowed) {
+                showToast(`Limite di ${maxAllowed} giocatori già raggiunto in quella lista!`, 'error');
+                return;
+            }
+
+            const destLabel = newListType === 'mercato' ? 'Lista Mercato' : 'Giocatori Tutelati';
+
+            try {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `fanta_players_${currentRoomId}`, playerId), {
+                    listType: newListType,
+                    updatedAt: Date.now()
+                });
+                await logActivity(`${getMyActorLabel()} ha spostato ${player.name} (${player.role}) in ${destLabel}.`, 'move');
+            } catch (e) {
+                showToast("Errore durante lo spostamento.", "error");
+            }
+        };
+
+        window.promptDeletePlayer = function(playerId) {
+            const player = playersList.find(p => p.id === playerId);
+            if (!player || player.managerId !== currentUser?.uid) return;
+
+            document.getElementById('delete-modal-title').textContent = 'Rimuovi Giocatore';
+            document.getElementById('delete-modal-desc').innerHTML = `Vuoi rimuovere <strong>${escapeHTML(player.name)}</strong> dalla tua rosa?`;
+            
+            pendingDeleteAction = async () => {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `fanta_players_${currentRoomId}`, playerId));
+                await logActivity(`${getMyActorLabel()} ha rimosso ${player.name} (${player.role}) dalla propria rosa.`, 'delete');
+            };
+
+            const modal = document.getElementById('confirm-delete-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeConfirmDeleteModal = function() {
+            pendingDeleteAction = null;
+            const modal = document.getElementById('confirm-delete-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        document.getElementById('btn-execute-delete').addEventListener('click', async () => {
+            if (!pendingDeleteAction) return;
+            const btn = document.getElementById('btn-execute-delete');
+            btn.disabled = true;
+            try {
+                await pendingDeleteAction();
+                closeConfirmDeleteModal();
+            } catch (e) {
+                showToast("Errore durante l'eliminazione.", "error");
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        // ---------------------------------------------------------------------
+        // SCAMBIO GIOCATORI TRA LA MIA SQUADRA E UN'ALTRA SQUADRA
+        // ---------------------------------------------------------------------
+        window.openTradeModal = function(preselectedMyPlayerId = '', preselectedTargetMgrId = '', preselectedTargetPlayerId = '') {
+            if (!myProfile) {
+                showToast("Configura prima il tuo profilo per poter fare scambi!", "error");
+                openProfileModal();
+                return;
+            }
+
+            const myPlayers = playersList.filter(p => p.managerId === currentUser.uid);
+            if (myPlayers.length === 0) {
+                showToast("Aggiungi prima almeno un giocatore alla tua squadra per scambiare!", "error");
+                return;
+            }
+
+            const otherManagers = managersList.filter(m => m.id !== currentUser.uid);
+            if (otherManagers.length === 0) {
+                showToast("Non ci sono ancora altri fantallenatori iscritti in questa lega.", "error");
+                return;
+            }
+
+            document.getElementById('trade-form-error').classList.add('hidden');
+
+            // Popola i miei giocatori
+            const mySelect = document.getElementById('trade-my-player');
+            mySelect.innerHTML = myPlayers.map(p => {
+                const listTag = p.listType === 'mercato' ? 'Mercato' : 'Tutelato';
+                return `<option value="${p.id}" ${p.id === preselectedMyPlayerId ? 'selected' : ''}>[${p.role}] ${escapeHTML(p.name)} (${listTag})</option>`;
+            }).join('');
+
+            // Popola gli altri fantallenatori
+            const targetMgrSelect = document.getElementById('trade-target-manager');
+            targetMgrSelect.innerHTML = otherManagers.map(m => {
+                return `<option value="${m.id}" ${m.id === preselectedTargetMgrId ? 'selected' : ''}>${escapeHTML(m.teamName)} (${escapeHTML(m.managerName)})</option>`;
+            }).join('');
+
+            updateTradeTargetOptions(preselectedTargetPlayerId);
+
+            const modal = document.getElementById('trade-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.updateTradeTargetOptions = function(preselectedTargetPlayerId = '') {
+            const targetMgrId = document.getElementById('trade-target-manager').value;
+            const targetPlayers = playersList.filter(p => p.managerId === targetMgrId);
+
+            const targetPlayerSelect = document.getElementById('trade-target-player');
+            let optionsHtml = `<option value="">-- Nessuno (Cessione diretta senza contropartita) --</option>`;
+            targetPlayers.forEach(p => {
+                const listLabel = p.listType === 'mercato' ? 'Mercato' : 'Tutelato';
+                optionsHtml += `<option value="${p.id}" ${p.id === preselectedTargetPlayerId ? 'selected' : ''}>[${p.role}] ${escapeHTML(p.name)} (${listLabel})</option>`;
+            });
+            targetPlayerSelect.innerHTML = optionsHtml;
+            toggleDirectListWrapper();
+        };
+
+        window.toggleDirectListWrapper = function() {
+            const targetPlayerSelect = document.getElementById('trade-target-player');
+            const directWrapper = document.getElementById('trade-direct-list-wrapper');
+            if (targetPlayerSelect.value === '') {
+                directWrapper.classList.remove('hidden');
+            } else {
+                directWrapper.classList.add('hidden');
+            }
+        };
+
+        window.closeTradeModal = function() {
+            const modal = document.getElementById('trade-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.handleTradeSubmit = async function(event) {
+            event.preventDefault();
+            if (!currentUser || !db || !myProfile) return;
+
+            const errorBox = document.getElementById('trade-form-error');
+            errorBox.classList.add('hidden');
+
+            const myPlayerId = document.getElementById('trade-my-player').value;
+            const targetMgrId = document.getElementById('trade-target-manager').value;
+            const targetPlayerId = document.getElementById('trade-target-player').value;
+            const directListType = document.getElementById('trade-direct-list-type').value;
+
+            const myPlayer = playersList.find(p => p.id === myPlayerId && p.managerId === currentUser.uid);
+            const targetMgr = managersList.find(m => m.id === targetMgrId);
+
+            if (!myPlayer || !targetMgr) return;
+
+            const btn = document.getElementById('btn-confirm-trade');
+            btn.disabled = true;
+
+            try {
+                if (targetPlayerId) {
+                    // SCAMBIO ALLA PARI TRA DUE GIOCATORI
+                    const targetPlayer = playersList.find(p => p.id === targetPlayerId && p.managerId === targetMgrId);
+                    if (!targetPlayer) return;
+
+                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `fanta_players_${currentRoomId}`, myPlayer.id), {
+                        managerId: targetMgr.id,
+                        listType: targetPlayer.listType,
+                        updatedAt: Date.now()
+                    });
+                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `fanta_players_${currentRoomId}`, targetPlayer.id), {
+                        managerId: currentUser.uid,
+                        listType: myPlayer.listType,
+                        updatedAt: Date.now()
+                    });
+
+                    await logActivity(
+                        `SCAMBIO: ${myProfile.teamName} (${myProfile.managerName}) cede ${myPlayer.name} (${myPlayer.role}) a ${targetMgr.teamName} (${targetMgr.managerName}) in cambio di ${targetPlayer.name} (${targetPlayer.role})!`,
+                        'trade'
+                    );
+                } else {
+                    // CESSIONE DIRETTA SENZA CONTROPARTITA
+                    const destCount = playersList.filter(p => p.managerId === targetMgr.id && p.listType === directListType).length;
+                    const maxAllowed = directListType === 'mercato' ? MAX_MERCATO : MAX_TUTELATI;
+
+                    if (destCount >= maxAllowed) {
+                        errorBox.textContent = `${targetMgr.teamName} ha già raggiunto il limite (${maxAllowed}/${maxAllowed}) in quella lista! Seleziona un giocatore da ricevere in cambio.`;
+                        errorBox.classList.remove('hidden');
+                        btn.disabled = false;
+                        return;
+                    }
+
+                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `fanta_players_${currentRoomId}`, myPlayer.id), {
+                        managerId: targetMgr.id,
+                        listType: directListType,
+                        updatedAt: Date.now()
+                    });
+
+                    const listLabel = directListType === 'mercato' ? 'Lista Mercato' : 'Tutelati';
+                    await logActivity(
+                        `CESSIONE: ${myProfile.teamName} (${myProfile.managerName}) trasferisce ${myPlayer.name} (${myPlayer.role}) a ${targetMgr.teamName} (${listLabel}).`,
+                        'trade'
+                    );
+                }
+
+                closeTradeModal();
+            } catch (e) {
+                console.error(e);
+                errorBox.textContent = "Errore durante la registrazione dello scambio.";
+                errorBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        // ---------------------------------------------------------------------
+        // RENDERING INTERFACCIA (La Mia Squadra vs Le Altre Squadre)
+        // ---------------------------------------------------------------------
+        function renderAll() {
+            renderMyTeamSection();
+            renderOtherTeamsSection();
+            lucide.createIcons();
+        }
+
+        function renderMyTeamSection() {
+            const container = document.getElementById('my-team-section');
+
+            // Se l'utente non ha ancora impostato il suo profilo personale
+            if (!myProfile) {
+                container.innerHTML = `
+                    <div class="bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-900 text-white rounded-3xl p-6 sm:p-10 shadow-xl border border-emerald-700/60 flex flex-col md:flex-row items-center justify-between gap-6">
+                        <div class="space-y-2 text-center md:text-left max-w-xl">
+                            <span class="inline-block text-[11px] font-extrabold uppercase tracking-wider bg-emerald-400 text-emerald-950 px-2.5 py-0.5 rounded-full">Benvenuto nella Lega</span>
+                            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Crea la Tua Fantasquadra</h2>
+                            <p class="text-sm text-emerald-100/90 leading-relaxed">
+                                Inserisci il tuo <strong>Nome Fantallenatore</strong> e il <strong>Nome della tua Squadra</strong> per gestire in autonomia i tuoi <strong>5 giocatori in Lista Mercato</strong> e i tuoi <strong>2 Giocatori Tutelati</strong>.
+                            </p>
+                        </div>
+                        <button onclick="openProfileModal()" class="bg-emerald-400 hover:bg-emerald-300 active:scale-95 text-emerald-950 font-extrabold text-sm sm:text-base px-6 py-3.5 rounded-2xl shadow-lg flex items-center gap-2 shrink-0 transition cursor-pointer">
+                            <i data-lucide="user-plus" class="w-5 h-5"></i>
+                            <span>Configura La Mia Squadra</span>
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            const myPlayers = playersList.filter(p => p.managerId === currentUser.uid);
+            const mercatoPlayers = myPlayers.filter(p => p.listType === 'mercato');
+            const tutelatiPlayers = myPlayers.filter(p => p.listType === 'tutelati');
+
+            const isMercatoFull = mercatoPlayers.length >= MAX_MERCATO;
+            const isTutelatiFull = tutelatiPlayers.length >= MAX_TUTELATI;
+            const mercatoPct = Math.round((mercatoPlayers.length / MAX_MERCATO) * 100);
+            const tutelatiPct = Math.round((tutelatiPlayers.length / MAX_TUTELATI) * 100);
+
+            container.innerHTML = `
+                <article class="bg-white rounded-3xl shadow-md border-2 border-emerald-500/40 overflow-hidden animate-fade-in">
+                    <!-- Header La Mia Squadra -->
+                    <div class="bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 text-white px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-2xl bg-emerald-400 text-emerald-950 flex items-center justify-center font-extrabold text-base shadow">
+                                ${escapeHTML(myProfile.teamName.substring(0, 2).toUpperCase())}
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wider bg-emerald-400/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.5 rounded-full">La Mia Squadra</span>
+                                </div>
+                                <h2 class="text-lg sm:text-xl font-extrabold tracking-tight mt-0.5">${escapeHTML(myProfile.teamName)}</h2>
+                                <p class="text-xs text-emerald-200/80">Fantallenatore: <strong>${escapeHTML(myProfile.managerName)}</strong></p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button onclick="openTradeModal()" class="bg-indigo-500 hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow-xs flex items-center gap-1.5 transition cursor-pointer">
+                                <i data-lucide="repeat" class="w-4 h-4"></i>
+                                <span>Registra Scambio</span>
+                            </button>
+                            <button onclick="openProfileModal()" title="Modifica Nome o Squadra" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-emerald-100 transition cursor-pointer">
+                                <i data-lucide="settings" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Corpo La Mia Squadra: 2 Colonne -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+                        
+                        <!-- COLONNA 1: LA MIA LISTA MERCATO (Max 5) -->
+                        <div class="lg:col-span-7 p-5 sm:p-6 bg-white">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="bg-indigo-100 text-indigo-700 p-1.5 rounded-lg">
+                                        <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+                                    </span>
+                                    <h3 class="font-extrabold text-sm sm:text-base text-slate-800">Lista Mercato</h3>
+                                    <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full ${isMercatoFull ? 'bg-red-100 text-red-700' : 'bg-indigo-100 text-indigo-700'}">
+                                        ${mercatoPlayers.length} / ${MAX_MERCATO}
+                                    </span>
+                                </div>
+
+                                <button onclick="openPlayerModal('mercato')" ${isMercatoFull ? 'disabled' : ''}
+                                    class="flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-2xs transition cursor-pointer">
+                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                    <span>Aggiungi</span>
+                                </button>
+                            </div>
+
+                            <!-- Barra Avanzamento Lista Mercato -->
+                            <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mb-4">
+                                <div class="h-full transition-all duration-300 ${isMercatoFull ? 'bg-red-500' : 'bg-indigo-600'}" style="width: ${mercatoPct}%"></div>
+                            </div>
+
+                            <div class="space-y-2.5">
+                                ${mercatoPlayers.length === 0
+                                    ? `<div class="text-center py-8 px-4 border-2 border-dashed border-slate-200 rounded-2xl text-xs text-slate-400">Nessun giocatore inserito in Lista Mercato (0/${MAX_MERCATO})</div>`
+                                    : mercatoPlayers.map((p, idx) => renderEditablePlayerRow(p, idx + 1, !isTutelatiFull)).join('')
+                                }
+                            </div>
+                        </div>
+
+                        <!-- COLONNA 2: I MIEI GIOCATORI TUTELATI (Max 2) -->
+                        <div class="lg:col-span-5 p-5 sm:p-6 bg-amber-50/35">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="bg-amber-100 text-amber-700 p-1.5 rounded-lg">
+                                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                                    </span>
+                                    <h3 class="font-extrabold text-sm sm:text-base text-slate-800">Giocatori Tutelati</h3>
+                                    <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full ${isTutelatiFull ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}">
+                                        ${tutelatiPlayers.length} / ${MAX_TUTELATI}
+                                    </span>
+                                </div>
+
+                                <button onclick="openPlayerModal('tutelati')" ${isTutelatiFull ? 'disabled' : ''}
+                                    class="flex items-center gap-1 bg-amber-600 hover:bg-amber-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-2xs transition cursor-pointer">
+                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                    <span>Aggiungi</span>
+                                </button>
+                            </div>
+
+                            <!-- Barra Avanzamento Tutelati -->
+                            <div class="w-full bg-amber-100/70 h-1.5 rounded-full overflow-hidden mb-4">
+                                <div class="h-full transition-all duration-300 ${isTutelatiFull ? 'bg-red-500' : 'bg-amber-500'}" style="width: ${tutelatiPct}%"></div>
+                            </div>
+
+                            <div class="space-y-2.5">
+                                ${tutelatiPlayers.length === 0
+                                    ? `<div class="text-center py-8 px-4 border-2 border-dashed border-amber-200/80 rounded-2xl text-xs text-slate-400">Nessun giocatore tutelato inserito (0/${MAX_TUTELATI})</div>`
+                                    : tutelatiPlayers.map((p, idx) => renderEditablePlayerRow(p, idx + 1, !isMercatoFull)).join('')
+                                }
+                            </div>
+                        </div>
+
+                    </div>
+                </article>
+            `;
+        }
+
+        function renderEditablePlayerRow(player, indexNum, canMoveWithinTeam) {
+            const isMercato = player.listType === 'mercato';
+            const moveTitle = isMercato ? 'Sposta nei Tutelati' : 'Sposta in Lista Mercato';
+            const moveIcon = isMercato ? 'shield' : 'arrow-left-right';
+
+            return `
+                <div class="bg-white border border-slate-200 hover:border-slate-300 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-2 transition">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="text-[11px] font-bold text-slate-400 w-3.5 text-center shrink-0">${indexNum}.</span>
+                        <span class="w-7 h-7 rounded-lg flex items-center justify-center font-extrabold text-xs shrink-0 role-${player.role}">
+                            ${player.role}
+                        </span>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-bold text-slate-800 text-sm truncate">${escapeHTML(player.name)}</span>
+                                ${player.team ? `<span class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">${escapeHTML(player.team)}</span>` : ''}
+                                ${player.credits ? `<span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200">${player.credits} cr</span>` : ''}
+                            </div>
+                            ${player.notes ? `<p class="text-[11px] text-slate-400 italic truncate mt-0.5">"${escapeHTML(player.notes)}"</p>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Controlli esclusivi del proprietario -->
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="openTradeModal('${player.id}')" title="Scambia questo giocatore con un altro fantallenatore"
+                            class="px-2 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer">
+                            <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">Scambia</span>
+                        </button>
+
+                        <button onclick="quickMoveList('${player.id}')" title="${canMoveWithinTeam ? moveTitle : 'Altra lista piena'}"
+                            ${!canMoveWithinTeam ? 'disabled' : ''}
+                            class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer">
+                            <i data-lucide="${moveIcon}" class="w-3.5 h-3.5"></i>
+                        </button>
+
+                        <button onclick="editPlayer('${player.id}')" title="Modifica"
+                            class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition cursor-pointer">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        </button>
+
+                        <button onclick="promptDeletePlayer('${player.id}')" title="Rimuovi"
+                            class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition cursor-pointer">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderOtherTeamsSection() {
+            const container = document.getElementById('other-managers-container');
+            const countBadge = document.getElementById('other-teams-count');
+
+            const otherManagers = managersList.filter(m => m.id !== currentUser?.uid);
+            countBadge.textContent = otherManagers.length;
+
+            if (otherManagers.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+                        <p class="text-sm font-semibold text-slate-600">Nessun altro fantallenatore ancora connesso in questa lega.</p>
+                        <p class="text-xs text-slate-400 mt-1">Condividi il codice lega <strong class="font-mono text-indigo-600">${escapeHTML(currentRoomId)}</strong> con gli altri partecipanti: le loro squadre appariranno qui in tempo reale.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = otherManagers.map(mgr => {
+                const mgrPlayers = playersList.filter(p => p.managerId === mgr.id);
+                const mercatoPlayers = mgrPlayers.filter(p => p.listType === 'mercato');
+                const tutelatiPlayers = mgrPlayers.filter(p => p.listType === 'tutelati');
+
+                return `
+                    <article class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden flex flex-col">
+                        <!-- Header Squadra Avversaria (Sola lettura) -->
+                        <div class="bg-slate-800 text-white px-4 py-3 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="w-8 h-8 rounded-lg bg-slate-700 border border-slate-600 flex items-center justify-center font-extrabold text-xs text-slate-200 shrink-0">
+                                    ${escapeHTML((mgr.teamName || mgr.managerName || 'SQ').substring(0, 2).toUpperCase())}
+                                </div>
+                                <div class="min-w-0">
+                                    <h3 class="font-extrabold text-sm sm:text-base truncate">${escapeHTML(mgr.teamName || 'Squadra')}</h3>
+                                    <p class="text-[11px] text-slate-400 truncate">Fantallenatore: <strong class="text-slate-200">${escapeHTML(mgr.managerName || '')}</strong></p>
+                                </div>
+                            </div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider bg-slate-700 text-slate-300 px-2 py-1 rounded-md shrink-0">Sola lettura</span>
+                        </div>
+
+                        <!-- Liste Avversarie -->
+                        <div class="p-4 space-y-4 flex-grow">
+                            <!-- Lista Mercato Avversaria -->
+                            <div>
+                                <div class="flex items-center justify-between text-xs font-bold text-slate-600 mb-2">
+                                    <span class="flex items-center gap-1.5 text-indigo-700">
+                                        <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i> Lista Mercato
+                                    </span>
+                                    <span class="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">${mercatoPlayers.length} / ${MAX_MERCATO}</span>
+                                </div>
+                                <div class="space-y-1.5">
+                                    ${mercatoPlayers.length === 0
+                                        ? `<p class="text-xs text-slate-400 italic py-2 px-3 bg-slate-50 rounded-lg">Nessun giocatore in lista mercato</p>`
+                                        : mercatoPlayers.map(p => renderReadOnlyPlayerRow(p, mgr.id)).join('')
+                                    }
+                                </div>
+                            </div>
+
+                            <!-- Tutelati Avversari -->
+                            <div class="pt-2 border-t border-slate-100">
+                                <div class="flex items-center justify-between text-xs font-bold text-slate-600 mb-2">
+                                    <span class="flex items-center gap-1.5 text-amber-700">
+                                        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Giocatori Tutelati
+                                    </span>
+                                    <span class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full">${tutelatiPlayers.length} / ${MAX_TUTELATI}</span>
+                                </div>
+                                <div class="space-y-1.5">
+                                    ${tutelatiPlayers.length === 0
+                                        ? `<p class="text-xs text-slate-400 italic py-2 px-3 bg-amber-50/40 rounded-lg">Nessun giocatore tutelato</p>`
+                                        : tutelatiPlayers.map(p => renderReadOnlyPlayerRow(p, mgr.id)).join('')
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function renderReadOnlyPlayerRow(player, targetManagerId) {
+            return `
+                <div class="bg-slate-50/80 border border-slate-200/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-6 h-6 rounded-md flex items-center justify-center font-extrabold text-[11px] shrink-0 role-${player.role}">
+                            ${player.role}
+                        </span>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-bold text-slate-800 text-xs sm:text-sm truncate">${escapeHTML(player.name)}</span>
+                                ${player.team ? `<span class="text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 px-1.5 py-0.2 rounded">${escapeHTML(player.team)}</span>` : ''}
+                                ${player.credits ? `<span class="text-[10px] font-bold text-emerald-700">${player.credits}cr</span>` : ''}
+                            </div>
+                            ${player.notes ? `<p class="text-[11px] text-slate-400 italic truncate">"${escapeHTML(player.notes)}"</p>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Unica azione permessa sulle squadre altrui: Scambia con un mio giocatore -->
+                    <button onclick="openTradeModal('', '${targetManagerId}', '${player.id}')" title="Proponi/Registra scambio per ${escapeHTML(player.name)}"
+                        class="px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-50 text-indigo-600 border border-indigo-200 text-[11px] font-bold flex items-center gap-1 shrink-0 transition cursor-pointer">
+                        <i data-lucide="repeat" class="w-3 h-3"></i>
+                        <span>Scambia</span>
+                    </button>
+                </div>
+            `;
+        }
+
+        // ---------------------------------------------------------------------
+        // RENDERING REGISTRO ATTIVITÀ & DRAWER NOTIFICHE
+        // ---------------------------------------------------------------------
+        window.toggleActivityDrawer = function() {
+            const drawer = document.getElementById('activity-drawer');
+            const backdrop = document.getElementById('activity-drawer-backdrop');
+            isDrawerOpen = !isDrawerOpen;
+
+            if (isDrawerOpen) {
+                drawer.classList.remove('translate-x-full');
+                backdrop.classList.remove('hidden');
+                unreadNotificationsCount = 0;
+                document.getElementById('unread-badge').classList.add('hidden');
+            } else {
+                drawer.classList.add('translate-x-full');
+                backdrop.classList.add('hidden');
+            }
+        };
+
+        function renderActivityFeed() {
+            const feedList = document.getElementById('activity-feed-list');
+            const banner = document.getElementById('latest-activity-banner');
+            const bannerText = document.getElementById('latest-activity-text');
+
+            if (activitiesList.length === 0) {
+                banner.classList.add('hidden');
+                feedList.innerHTML = `<p class="text-center text-sm text-slate-400 py-10">Nessuna notifica ancora presente.</p>`;
+                return;
+            }
+
+            // Aggiorna banner superiore con l'ultimo movimento
+            const latest = activitiesList[0];
+            const latestTime = formatTime(latest.timestamp);
+            banner.classList.remove('hidden');
+            bannerText.innerHTML = `<span class="font-bold text-sky-800">[${latestTime}]</span> ${escapeHTML(latest.message)}`;
+
+            // Popola drawer cronologia
+            feedList.innerHTML = activitiesList.slice(0, 50).map(act => {
+                const badgeColor = act.category === 'trade'
+                    ? 'bg-indigo-100 text-indigo-700 border-indigo-200'
+                    : (act.category === 'delete' ? 'bg-red-100 text-red-700 border-red-200' : 'bg-emerald-100 text-emerald-700 border-emerald-200');
+                const catLabel = act.category === 'trade' ? 'SCAMBIO' : (act.category === 'delete' ? 'RIMOZIONE' : 'MOVIMENTO');
+
+                return `
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs space-y-1.5">
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="font-extrabold px-2 py-0.5 rounded border ${badgeColor}">${catLabel}</span>
+                            <span class="text-slate-400 font-mono">${formatTime(act.timestamp)}</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-700 font-medium leading-snug">${escapeHTML(act.message)}</p>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function formatTime(ts) {
+            if (!ts) return '';
+            const d = new Date(ts);
+            return d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+
+        // ---------------------------------------------------------------------
+        // ESPORTAZIONE RIEPILOGO PER WHATSAPP / TELEGRAM
+        // ---------------------------------------------------------------------
+        window.openExportModal = function() {
+            const modal = document.getElementById('export-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeExportModal = function() {
+            const modal = document.getElementById('export-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.copyToClipboard = function(scope) {
+            const targetManagers = scope === 'mine'
+                ? (myProfile ? [myProfile] : [])
+                : managersList;
+
+            if (targetManagers.length === 0) {
+                showToast(scope === 'mine' ? "Configura prima la tua squadra!" : "Nessuna squadra presente nella lega.", "error");
+                closeExportModal();
+                return;
+            }
+
+            let text = scope === 'mine'
+                ? `⚽ *FANTACALCIO - LA MIA LISTA MERCATO & TUTELATI*\n`
+                : `⚽ *FANTACALCIO - RIEPILOGO LEGA (${currentRoomId.toUpperCase()})*\n`;
+            text += `━━━━━━━━━━━━━━━━━━━━\n\n`;
+
+            targetManagers.forEach(mgr => {
+                const mgrPlayers = playersList.filter(p => p.managerId === mgr.id);
+                const mercato = mgrPlayers.filter(p => p.listType === 'mercato');
+                const tutelati = mgrPlayers.filter(p => p.listType === 'tutelati');
+
+                text += `🏆 *${(mgr.teamName || 'SQUADRA').toUpperCase()}* (${mgr.managerName || ''})\n`;
+                
+                text += `🔄 _Lista Mercato (${mercato.length}/${MAX_MERCATO}):_\n`;
+                if (mercato.length === 0) {
+                    text += `   • Nessuno\n`;
+                } else {
+                    mercato.forEach((p, idx) => {
+                        const info = [p.team, p.credits ? `${p.credits}cr` : ''].filter(Boolean).join(' - ');
+                        text += `   ${idx + 1}. [${p.role}] *${p.name}*${info ? ` (${info})` : ''}\n`;
+                    });
+                }
+
+                text += `🛡️ _Tutelati (${tutelati.length}/${MAX_TUTELATI}):_\n`;
+                if (tutelati.length === 0) {
+                    text += `   • Nessuno\n`;
+                } else {
+                    tutelati.forEach((p, idx) => {
+                        const info = [p.team, p.credits ? `${p.credits}cr` : ''].filter(Boolean).join(' - ');
+                        text += `   ${idx + 1}. [${p.role}] *${p.name}*${info ? ` (${info})` : ''}\n`;
+                    });
+                }
+                text += `\n`;
+            });
+
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast("Testo copiato negli appunti, pronto per la chat!", "success");
+            } catch (err) {
+                showToast("Errore durante la copia negli appunti.", "error");
+            }
+            document.body.removeChild(textArea);
+            closeExportModal();
+        };
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag] || tag));
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            initFirebase();
+        });
+    </script>
+</body>
+</html>
+```
